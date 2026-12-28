@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4efe4">
+<meta name="color-scheme" content="light">
+<title>四目道場 — 縦・横・斜めに四つ並べる対局と詰め問題</title>
+<meta name="description" content="7列×6段の盤に駒を落として四つ並べる対局。強さ3段階の相手、詰め四目10題、戦績と位の記録つき。">
+<style>
+:root{
+  --bg:#f4efe4; --surface:#fdfaf2; --ink:#26221a; --muted:#6d6350;
+  --board:#24406b; --board-dark:#1a2f50; --hole:#16263f;
+  --shu:#c23a1e; --shu-dark:#9c2c14; --cream:#f6e3b4; --cream-edge:#c9a24d;
+  --gold:#a87c24; --line:#ddd2ba; --ok:#2e6b3e;
+  --radius-s:8px; --radius-m:12px; --radius-l:16px;
+  --shadow:0 1px 2px rgba(38,34,26,.08),0 8px 24px rgba(38,34,26,.10);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  line-height:1.6;font-size:16px}
+.serif{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.wrap{max-width:1020px;margin:0 auto;padding:20px 16px 56px}
+header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:34px;margin:0;letter-spacing:.08em}
+h1 .sub{display:block;font-size:13px;letter-spacing:.18em;color:var(--muted);font-weight:400;margin-top:2px}
+.rank-seal{margin-left:auto;text-align:center;border:2px solid var(--shu);color:var(--shu-dark);
+  border-radius:var(--radius-s);padding:6px 14px;background:var(--surface);box-shadow:var(--shadow)}
+.rank-seal .r{font-size:20px;font-weight:700;letter-spacing:.14em}
+.rank-seal .p{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lead{color:var(--muted);margin:4px 0 18px;max-width:42em}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.layout{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-l);
+  box-shadow:var(--shadow);padding:16px}
+.board-frame{background:linear-gradient(180deg,var(--board),var(--board-dark));
+  border-radius:var(--radius-l);padding:14px;box-shadow:var(--shadow)}
+.drop-row{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:8px}
+.drop-btn{min-height:44px;border:1px solid rgba(246,227,180,.35);background:rgba(255,255,255,.06);
+  color:var(--cream);border-radius:var(--radius-s);font-size:15px;cursor:pointer;
+  font-variant-numeric:tabular-nums;transition:background .12s ease,transform .12s ease}
+.drop-btn:hover:not(:disabled),.drop-btn:focus-visible{background:rgba(246,227,180,.22)}
+.drop-btn:active:not(:disabled){transform:translateY(2px)}
+.drop-btn:disabled{opacity:.35;cursor:default}
+.drop-btn.hint-col{background:var(--gold);color:#fff;border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cell{aspect-ratio:1;border-radius:50%;background:var(--hole);
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.55);display:grid;place-items:center}
+.disc{width:88%;height:88%;border-radius:50%;position:relative}
+.disc.p1{background:radial-gradient(circle at 35% 30%,#e0654a,var(--shu) 55%,var(--shu-dark));
+  box-shadow:inset 0 -3px 6px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.4)}
+.disc.p2{background:radial-gradient(circle at 35% 30%,#fff6dd,var(--cream) 55%,var(--cream-edge));
+  box-shadow:inset 0 -3px 6px rgba(120,90,20,.35),0 2px 4px rgba(0,0,0,.4)}
+.disc.last::after{content:"";position:absolute;inset:36%;border-radius:50%;
+  background:rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(0,0,0,.18)}
+.disc.win{outline:3px solid #ffd76a;outline-offset:-3px}
+@keyframes dropin{from{transform:translateY(-46px);opacity:.4}to{transform:translateY(0);opacity:1}}
+.disc.fresh{animation:dropin .28s ease-out}
+@media(prefers-reduced-motion:reduce){.disc.fresh{animation:none}.drop-btn{transition:none}}
+.status{font-size:18px;font-weight:700;margin:14px 2px 2px;min-height:1.6em}
+.status .who{display:inline-block;width:.95em;height:.95em;border-radius:50%;vertical-align:-.12em;margin-right:.35em}
+.who.p1{background:var(--shu)} .who.p2{background:var(--cream);box-shadow:inset 0 0 0 2px var(--cream-edge)}
+.sub-status{color:var(--muted);font-size:14px;margin:0 2px;min-height:1.6em}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  border-radius:var(--radius-m);font-size:15px;font-weight:700;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--board);color:#fff;border-color:var(--board)}
+h2{font-size:16px;margin:0 0 10px;letter-spacing:.06em}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:#fff;
+  border-radius:999px;font-size:14px;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--shu);border-color:var(--shu);color:#fff;font-weight:700}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.btn{min-height:44px;padding:8px 16px;border-radius:var(--radius-m);border:1px solid var(--line);
+  background:#fff;color:var(--ink);font-size:15px;cursor:pointer}
+.btn.primary{background:var(--board);border-color:var(--board);color:#fff;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:hover:not(:disabled),.seg button:hover,.tab:hover{filter:brightness(.97)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.puzzle-list{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.puzzle-list button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:var(--radius-s);
+  font-size:14px;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
+.puzzle-list button[aria-pressed="true"]{background:var(--board);color:#fff;border-color:var(--board);font-weight:700}
+.puzzle-list button.solved{border-color:var(--ok);color:var(--ok);font-weight:700}
+.puzzle-list button.solved[aria-pressed="true"]{background:var(--ok);color:#fff}
+.note{font-size:13px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);
+  background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;
+  opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+footer{margin-top:28px;color:var(--muted);font-size:13px}
+footer a{color:var(--board)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1 class="serif">四目道場<span class="sub">YONMOKU DŌJŌ</span></h1>
+  <div class="rank-seal" aria-label="現在の位">
+    <div class="r serif" id="rankName">入門</div>
+    <div class="p" id="rankPoints">0 点</div>
+  </div>
+</header>
+<p class="lead">列を選んで駒を落とし、縦・横・斜めのどれかに自分の駒を四つ並べたら勝ちです。相手の強さは3段階。詰め四目では「次の手で勝ち筋が決まる」一手を探します。</p>
+
+<div class="layout">
+  <section aria-label="盤">
+    <div class="board-frame">
+      <div class="drop-row" id="dropRow" role="group" aria-label="駒を落とす列"></div>
+      <div class="grid" id="boardGrid" aria-label="四目並べの盤"></div>
+    </div>
+    <p class="status" id="statusText" aria-live="polite"></p>
+    <p class="sub-status" id="subStatus"></p>
+  </section>
+
+  <section class="panel" aria-label="操作と記録">
+    <div class="tabs" role="tablist" aria-label="モード">
+      <button class="tab" id="tabMatch" role="tab" aria-selected="true">対局</button>
+      <button class="tab" id="tabPuzzle" role="tab" aria-selected="false">詰め四目</button>
+    </div>
+
+    <div id="matchPane">
+      <h2>相手の強さ</h2>
+      <div class="seg" id="levelSeg" role="group" aria-label="相手の強さ"></div>
+      <h2>先手・後手</h2>
+      <div class="seg" id="sideSeg" role="group" aria-label="先手後手">
+        <button data-side="1" aria-pressed="true">先手（朱）</button>
+        <button data-side="2" aria-pressed="false">後手（生成り）</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="newGameBtn">新しい対局</button>
+        <button class="btn" id="undoBtn">ひとつ戻す</button>
+        <button class="btn" id="hintBtn">次の一手</button>
+      </div>
+      <p class="note">数字キー 1〜7 でも列を選べます。「次の一手」は師範級の読みで候補の列を示します。勝つと相手の強さに応じて点が入り、位が上がります（見習い1点・有段3点・師範6点）。</p>
+      <h2 style="margin-top:18px">戦績</h2>
+      <table aria-label="強さ別の戦績">
+        <thead><tr><th>相手</th><th>勝</th><th>敗</th><th>分</th><th>勝率</th></tr></thead>
+        <tbody id="recordBody"></tbody>
+      </table>
+      <p class="note" id="streakText"></p>
+      <div class="btn-row">
+        <button class="btn" id="copyBtn">戦績をコピー</button>
+      </div>
+    </div>
+
+    <div id="puzzlePane" class="hidden">
+      <h2>詰め四目 全10題</h2>
+      <p class="note" style="margin-top:0">朱の番です。次の手で勝ちが決まる列を選んでください（そのまま四つ並ぶ題と、相手がどこを止めても次で並ぶ題があります）。解くと2点。</p>
+      <div class="puzzle-list" id="puzzleList" role="group" aria-label="問題を選ぶ"></div>
+      <div class="btn-row">
+        <button class="btn" id="puzzleHintBtn">手がかり</button>
+        <button class="btn" id="puzzleResetBtn">盤を戻す</button>
+      </div>
+      <p class="note" id="puzzleInfo"></p>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <p>Museの工房の作品です。<a href="https://studysaltmuse.github.io/">工房ハブへ戻る</a>。記録はこのブラウザに保存されます。</p>
+</footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const COLS=7, ROWS=6, KEY="yonmoku-dojo-v1";
+const LEVELS=[
+  {id:"minarai",name:"見習い",depth:1,points:1,blunder:.35},
+  {id:"yudan",name:"有段",depth:3,points:3,blunder:0},
+  {id:"shihan",name:"師範",depth:6,points:6,blunder:0}
+];
+const RANKS=[[0,"入門"],[5,"見習い"],[15,"初段"],[30,"二段"],[50,"三段"],[80,"師範"]];
+/* 詰め問題: 正解の一手が一意で、3手以内に勝ちが決まることを探索で検証済み */
+const PUZZLES=[
+ {board:"0000000/0000000/2000000/1010122/1010122/2111222",answer:2,kind:"now"},
+ {board:"0000000/0000000/0000000/0002020/2022111/1011212",answer:1,kind:"now"},
+ {board:"0000000/0020002/0020001/0021102/0112202/2111211",answer:4,kind:"now"},
+ {board:"0000000/0000000/0000000/0002001/0022001/2012101",answer:6,kind:"now"},
+ {board:"0000000/0000000/0210000/0120220/0120111/0220112",answer:3,kind:"next"},
+ {board:"0000000/0000000/0000002/2202001/2101001/1221121",answer:4,kind:"next"},
+ {board:"0000000/0000000/0000000/2010200/2110200/1121122",answer:1,kind:"next"},
+ {board:"0000000/0000000/0001000/0002000/2002102/1201121",answer:4,kind:"next"},
+ {board:"0000000/0000000/0000000/0000000/0011020/2122211",answer:1,kind:"next"},
+ {board:"0000000/0000000/0000000/0221000/2122110/2211121",answer:4,kind:"next"}
+];
+
+/* ---------- 盤の基本操作 ---------- */
+function emptyBoard(){return Array.from({length:ROWS},()=>Array(COLS).fill(0));}
+function cloneBoard(b){return b.map(r=>r.slice());}
+function dropRow(b,c){for(let r=ROWS-1;r>=0;r--)if(!b[r][c])return r;return -1;}
+function legalCols(b){const m=[];for(let c=0;c<COLS;c++)if(!b[0][c])m.push(c);return m;}
+function winLine(b,p){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(b[r][c]!==p)continue;
+    for(const[dr,dc]of dirs){
+      const cells=[[r,c]];let ok=true;
+      for(let k=1;k<4;k++){const rr=r+dr*k,cc=c+dc*k;
+        if(rr<0||rr>=ROWS||cc<0||cc>=COLS||b[rr][cc]!==p){ok=false;break;}
+        cells.push([rr,cc]);}
+      if(ok)return cells;
+    }
+  }
+  return null;
+}
+function isFull(b){return legalCols(b).length===0;}
+
+/* ---------- AI（アルファベータ探索） ---------- */
+const ORDER=[3,2,4,1,5,0,6];
+function scoreWindow(w,p){
+  const o=3-p;let mine=0,theirs=0,empty=0;
+  for(const v of w){if(v===p)mine++;else if(v===o)theirs++;else empty++;}
+  if(mine===4)return 100000;
+  if(theirs===4)return -100000;
+  if(mine===3&&empty===1)return 120;
+  if(theirs===3&&empty===1)return -140;
+  if(mine===2&&empty===2)return 12;
+  if(theirs===2&&empty===2)return -10;
+  if(mine===1&&empty===3)return 1;
+  return 0;
+}
+function evaluate(b,p){
+  let s=0;
+  for(let r=0;r<ROWS;r++)if(b[r][3]===p)s+=6;else if(b[r][3]===3-p)s-=6;
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)for(const[dr,dc]of dirs){
+    const er=r+dr*3,ec=c+dc*3;
+    if(er<0||er>=ROWS||ec<0||ec>=COLS)continue;
+    s+=scoreWindow([b[r][c],b[r+dr][c+dc],b[r+dr*2][c+dc*2],b[er][ec]],p);
+  }
+  return s;
+}
+function search(b,depth,alpha,beta,turn,p){
+  if(winLine(b,p))return 1000000+depth;
+  if(winLine(b,3-p))return -1000000-depth;
+  const cols=ORDER.filter(c=>!b[0][c]);
+  if(depth===0||cols.length===0)return evaluate(b,p);
+  if(turn===p){
+    let best=-Infinity;
+    for(const c of cols){const r=dropRow(b,c);b[r][c]=turn;
+      best=Math.max(best,search(b,depth-1,alpha,beta,3-turn,p));b[r][c]=0;
+      alpha=Math.max(alpha,best);if(alpha>=beta)break;}
+    return best;
+  }
+  let best=Infinity;
+  for(const c of cols){const r=dropRow(b,c);b[r][c]=turn;
+    best=Math.min(best,search(b,depth-1,alpha,beta,3-turn,p));b[r][c]=0;
+    beta=Math.min(beta,best);if(alpha>=beta)break;}
+  return best;
+}
+function bestCol(b,p,depth){
+  let best=-Infinity,picks=[];
+  for(const c of ORDER){if(b[0][c])continue;const r=dropRow(b,c);b[r][c]=p;
+    const v=search(b,depth-1,-Infinity,Infinity,3-p,p);b[r][c]=0;
+    if(v>best){best=v;picks=[c];}else if(v===best)picks.push(c);}
+  return picks[Math.floor(Math.random()*picks.length)];
+}
+function aiChoose(b,p,level){
+  const cols=legalCols(b);
+  /* 見習いでも勝ちと負け止めだけは見逃さない */
+  for(const c of cols){const nb=cloneBoard(b);nb[dropRow(nb,c)][c]=p;if(winLine(nb,p))return c;}
+  for(const c of cols){const nb=cloneBoard(b);nb[dropRow(nb,c)][c]=3-p;if(winLine(nb,3-p))return c;}
+  if(level.blunder&&Math.random()<level.blunder)
+    return cols[Math.floor(Math.random()*cols.length)];
+  return bestCol(b,p,level.depth);
+}
+
+/* ---------- 状態 ---------- */
+let state={
+  mode:"match", levelId:"yudan", playerSide:1,
+  board:emptyBoard(), turn:1, history:[], over:false, winner:0, recorded:false,
+  records:{minarai:{w:0,l:0,d:0},yudan:{w:0,l:0,d:0},shihan:{w:0,l:0,d:0}},
+  streak:0, bestStreak:0, points:0,
+  puzzleIndex:0, solved:[], puzzleTried:0, puzzleDone:false
+};
+let hintCol=-1, freshCell=null, aiTimer=null;
+
+function level(){return LEVELS.find(l=>l.id===state.levelId)||LEVELS[1];}
+function sanitize(raw){
+  const s=state;
+  if(!raw||typeof raw!=="object")return s;
+  if(LEVELS.some(l=>l.id===raw.levelId))s.levelId=raw.levelId;
+  if(raw.playerSide===1||raw.playerSide===2)s.playerSide=raw.playerSide;
+  if(Array.isArray(raw.board)&&raw.board.length===ROWS&&
+     raw.board.every(r=>Array.isArray(r)&&r.length===COLS&&r.every(v=>v===0||v===1||v===2))){
+    /* 浮いた駒のある盤は棄却 */
+    let ok=true;
+    for(let c=0;c<COLS;c++)for(let r=0;r<ROWS-1;r++)
+      if(raw.board[r][c]&&!raw.board[r+1][c])ok=false;
+    if(ok)s.board=raw.board.map(r=>r.slice());
+  }
+  if(raw.turn===1||raw.turn===2)s.turn=raw.turn;
+  if(Array.isArray(raw.history))
+    s.history=raw.history.filter(c=>Number.isInteger(c)&&c>=0&&c<COLS).slice(-42);
+  s.over=!!raw.over; s.recorded=!!raw.recorded;
+  if(raw.winner===0||raw.winner===1||raw.winner===2)s.winner=raw.winner;
+  if(raw.records&&typeof raw.records==="object")
+    for(const l of LEVELS){const r=raw.records[l.id];
+      if(r&&typeof r==="object")for(const k of["w","l","d"])
+        if(Number.isFinite(r[k]))s.records[l.id][k]=Math.max(0,Math.min(9999,Math.floor(r[k])));}
+  for(const k of["streak","bestStreak","points"])
+    if(Number.isFinite(raw[k]))s[k]=Math.max(0,Math.min(99999,Math.floor(raw[k])));
+  if(Array.isArray(raw.solved))
+    s.solved=[...new Set(raw.solved.filter(i=>Number.isInteger(i)&&i>=0&&i<PUZZLES.length))];
+  if(Number.isInteger(raw.puzzleIndex)&&raw.puzzleIndex>=0&&raw.puzzleIndex<PUZZLES.length)
+    s.puzzleIndex=raw.puzzleIndex;
+  return s;
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({
+    levelId:state.levelId,playerSide:state.playerSide,board:state.board,turn:state.turn,
+    history:state.history,over:state.over,winner:state.winner,recorded:state.recorded,
+    records:state.records,streak:state.streak,bestStreak:state.bestStreak,points:state.points,
+    solved:state.solved,puzzleIndex:state.puzzleIndex}));}
+  catch(e){toast("記録を保存できませんでした");}
+}
+function load(){
+  try{const raw=localStorage.getItem(KEY);if(raw)sanitize(JSON.parse(raw));}
+  catch(e){/* 壊れた保存は初期状態で続ける */}
+}
+
+/* ---------- 描画 ---------- */
+const $=id=>document.getElementById(id);
+const dropRowEl=$("dropRow"), gridEl=$("boardGrid");
+const dropBtns=[], cellEls=[];
+for(let c=0;c<COLS;c++){
+  const btn=document.createElement("button");
+  btn.className="drop-btn";btn.textContent="▼ "+(c+1);
+  btn.setAttribute("aria-label",(c+1)+"列目に駒を落とす");
+  btn.addEventListener("click",()=>onColumn(c));
+  dropRowEl.appendChild(btn);dropBtns.push(btn);
+}
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const cell=document.createElement("div");cell.className="cell";
+  cell.setAttribute("aria-hidden","true");
+  gridEl.appendChild(cell);cellEls.push(cell);
+}
+function currentBoard(){
+  if(state.mode==="puzzle"&&!state.puzzleDone&&!puzzleBoard)
+    return parsePuzzle(PUZZLES[state.puzzleIndex].board);
+  return state.mode==="puzzle"&&puzzleBoard?puzzleBoard:state.board;
+}
+let puzzleBoard=null;
+function parsePuzzle(text){
+  return text.split("/").map(row=>row.split("").map(ch=>Number(ch)||0));
+}
+function render(){
+  const b=currentBoard();
+  const win=state.mode==="match"&&state.winner?winLine(b,state.winner):
+            state.mode==="puzzle"&&state.puzzleDone?winLine(b,1):null;
+  const winSet=new Set(win?win.map(([r,c])=>r*COLS+c):[]);
+  const last=state.mode==="match"&&state.history.length?state.history[state.history.length-1]:-1;
+  let lastRow=-1;
+  if(last>=0)for(let r=0;r<ROWS;r++)if(b[r][last]){lastRow=r;break;}
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const cell=cellEls[r*COLS+c],v=b[r][c];
+    cell.innerHTML="";
+    if(v){
+      const d=document.createElement("div");
+      d.className="disc p"+v+(winSet.has(r*COLS+c)?" win":"")+
+        (r===lastRow&&c===last?" last":"")+
+        (freshCell&&freshCell[0]===r&&freshCell[1]===c?" fresh":"");
+      cell.appendChild(d);
+    }
+  }
+  const myTurn=state.mode==="puzzle"?!state.puzzleDone:
+    !state.over&&state.turn===state.playerSide;
+  for(let c=0;c<COLS;c++){
+    dropBtns[c].disabled=!myTurn||!!b[0][c];
+    dropBtns[c].classList.toggle("hint-col",c===hintCol);
+  }
+  $("undoBtn").disabled=state.mode!=="match"||state.history.length===0;
+  renderStatus();renderRecords();renderRank();renderPuzzleList();
+}
+function discMark(p){return '<span class="who p'+p+'"></span>';}
+function renderStatus(){
+  const st=$("statusText"),sub=$("subStatus");
+  if(state.mode==="puzzle"){
+    const pz=PUZZLES[state.puzzleIndex];
+    st.innerHTML=discMark(1)+"詰め四目 第"+(state.puzzleIndex+1)+"題（朱の番）";
+    sub.textContent=state.puzzleDone
+      ?(pz.kind==="now"?"正解。そのまま四つ並びました。":"正解。相手がどこを止めても、次で四つ並びます。")
+      :"勝ちが決まる列を選んでください。"+(state.puzzleTried?"（"+state.puzzleTried+"回はずれ）":"");
+    return;
+  }
+  if(state.over){
+    if(state.winner===0){st.textContent="引き分けです。盤が埋まりました。";}
+    else if(state.winner===state.playerSide){
+      st.innerHTML=discMark(state.winner)+"あなたの勝ち。四つ並びました。";
+    }else st.innerHTML=discMark(state.winner)+"相手の勝ち。次の一局へどうぞ。";
+    sub.textContent="「新しい対局」で次へ。ひとつ戻して指し直すこともできます。";
+  }else if(state.turn===state.playerSide){
+    st.innerHTML=discMark(state.turn)+"あなたの番です。列を選んでください。";
+    sub.textContent="相手は"+level().name+"（"+(state.playerSide===1?"後手・生成り":"先手・朱")+"）。";
+  }else{
+    st.innerHTML=discMark(state.turn)+"相手（"+level().name+"）が考えています…";
+    sub.textContent="";
+  }
+}
+function renderRecords(){
+  const body=$("recordBody");body.innerHTML="";
+  for(const l of LEVELS){
+    const r=state.records[l.id],total=r.w+r.l+r.d;
+    const tr=document.createElement("tr");
+    tr.innerHTML="<td>"+l.name+"</td><td>"+r.w+"</td><td>"+r.l+"</td><td>"+r.d+"</td><td>"+
+      (total?Math.round(r.w/total*100)+"%":"—")+"</td>";
+    body.appendChild(tr);
+  }
+  $("streakText").textContent="現在の連勝 "+state.streak+" ／ 最高連勝 "+state.bestStreak+
+    " ／ 詰め四目 "+state.solved.length+" / "+PUZZLES.length+" 題";
+}
+function rankOf(points){
+  let name=RANKS[0][1],next=null;
+  for(const[need,n]of RANKS){if(points>=need)name=n;else{next=need;break;}}
+  return{name,next};
+}
+function renderRank(){
+  const r=rankOf(state.points);
+  $("rankName").textContent=r.name;
+  $("rankPoints").textContent=state.points+" 点"+(r.next?"（次まであと"+(r.next-state.points)+"点）":"");
+}
+function renderPuzzleList(){
+  const list=$("puzzleList");list.innerHTML="";
+  PUZZLES.forEach((pz,i)=>{
+    const btn=document.createElement("button");
+    btn.textContent=(state.solved.includes(i)?"✓ ":"")+(i+1);
+    btn.className=state.solved.includes(i)?"solved":"";
+    btn.setAttribute("aria-pressed",String(i===state.puzzleIndex));
+    btn.setAttribute("aria-label","第"+(i+1)+"題"+(state.solved.includes(i)?"（解済み）":""));
+    btn.addEventListener("click",()=>openPuzzle(i));
+    list.appendChild(btn);
+  });
+  $("puzzleInfo").textContent="解いた題 "+state.solved.length+" / "+PUZZLES.length+
+    "。第1〜4題はそのまま並ぶ題、第5〜10題は相手の受けに関わらず次で並ぶ題です。";
+}
+let toastTimer=null;
+function toast(msg){
+  const t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+
+/* ---------- 対局 ---------- */
+function newGame(){
+  clearTimeout(aiTimer);
+  state.board=emptyBoard();state.turn=1;state.history=[];
+  state.over=false;state.winner=0;state.recorded=false;
+  hintCol=-1;freshCell=null;save();render();
+  maybeAi();
+}
+function place(c,p){
+  const r=dropRow(state.board,c);if(r<0)return false;
+  state.board[r][c]=p;state.history.push(c);freshCell=[r,c];hintCol=-1;
+  if(winLine(state.board,p)){state.over=true;state.winner=p;finishGame();}
+  else if(isFull(state.board)){state.over=true;state.winner=0;finishGame();}
+  else state.turn=3-p;
+  save();render();return true;
+}
+function finishGame(){
+  if(state.recorded)return;state.recorded=true;
+  const rec=state.records[state.levelId];
+  if(state.winner===state.playerSide){
+    rec.w++;state.streak++;state.bestStreak=Math.max(state.bestStreak,state.streak);
+    state.points+=level().points;
+    toast(level().name+"に勝ちました（+"+level().points+"点）");
+  }else if(state.winner===0){rec.d++;}
+  else{rec.l++;state.streak=0;}
+}
+function maybeAi(){
+  if(state.mode!=="match"||state.over||state.turn===state.playerSide)return;
+  render();
+  aiTimer=setTimeout(()=>{
+    if(state.mode!=="match"||state.over||state.turn===state.playerSide)return;
+    const c=aiChoose(state.board,state.turn,level());
+    place(c,state.turn);
+  },420);
+}
+function onColumn(c){
+  if(state.mode==="puzzle"){answerPuzzle(c);return;}
+  if(state.over||state.turn!==state.playerSide)return;
+  if(place(c,state.playerSide))maybeAi();
+}
+function undo(){
+  clearTimeout(aiTimer);
+  if(!state.history.length)return;
+  /* 決着済みなら戦績も戻す */
+  if(state.over&&state.recorded){
+    const rec=state.records[state.levelId];
+    if(state.winner===state.playerSide){rec.w=Math.max(0,rec.w-1);
+      state.points=Math.max(0,state.points-level().points);
+      state.streak=Math.max(0,state.streak-1);}
+    else if(state.winner===0)rec.d=Math.max(0,rec.d-1);
+    else rec.l=Math.max(0,rec.l-1);
+    state.recorded=false;
+  }
+  state.over=false;state.winner=0;
+  /* 自分の手番に戻るまで最大2手戻す */
+  for(let i=0;i<2&&state.history.length;i++){
+    const c=state.history.pop();
+    for(let r=0;r<ROWS;r++)if(state.board[r][c]){state.board[r][c]=0;break;}
+    state.turn=3-state.turn;
+    if(state.turn===state.playerSide)break;
+  }
+  if(state.turn!==state.playerSide&&state.history.length===0)state.turn=1;
+  hintCol=-1;freshCell=null;save();render();maybeAi();
+}
+
+/* ---------- 詰め四目 ---------- */
+function openPuzzle(i){
+  state.puzzleIndex=i;state.puzzleTried=0;state.puzzleDone=false;
+  puzzleBoard=parsePuzzle(PUZZLES[i].board);hintCol=-1;freshCell=null;
+  save();render();
+}
+function answerPuzzle(c){
+  if(state.puzzleDone)return;
+  const pz=PUZZLES[state.puzzleIndex];
+  if(c===pz.answer){
+    const r=dropRow(puzzleBoard,c);puzzleBoard[r][c]=1;freshCell=[r,c];
+    state.puzzleDone=true;hintCol=-1;
+    if(!state.solved.includes(state.puzzleIndex)){
+      state.solved.push(state.puzzleIndex);state.points+=2;
+      toast("正解です（+2点）");
+    }else toast("正解です");
+    save();render();
+  }else{
+    state.puzzleTried++;
+    toast("その列では決まりません。もう一度どうぞ");
+    render();
+  }
+}
+
+/* ---------- 操作系 ---------- */
+function setMode(mode){
+  state.mode=mode;hintCol=-1;
+  $("tabMatch").setAttribute("aria-selected",String(mode==="match"));
+  $("tabPuzzle").setAttribute("aria-selected",String(mode==="puzzle"));
+  $("matchPane").classList.toggle("hidden",mode!=="match");
+  $("puzzlePane").classList.toggle("hidden",mode!=="puzzle");
+  if(mode==="puzzle"&&!puzzleBoard)openPuzzle(state.puzzleIndex);
+  render();maybeAi();
+}
+$("tabMatch").addEventListener("click",()=>setMode("match"));
+$("tabPuzzle").addEventListener("click",()=>setMode("puzzle"));
+const levelSeg=$("levelSeg");
+for(const l of LEVELS){
+  const btn=document.createElement("button");
+  btn.textContent=l.name+"（勝ち"+l.points+"点）";
+  btn.dataset.level=l.id;
+  btn.setAttribute("aria-pressed",String(l.id===state.levelId));
+  btn.addEventListener("click",()=>{
+    state.levelId=l.id;
+    levelSeg.querySelectorAll("button").forEach(b=>
+      b.setAttribute("aria-pressed",String(b.dataset.level===l.id)));
+    save();newGame();
+  });
+  levelSeg.appendChild(btn);
+}
+$("sideSeg").querySelectorAll("button").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    state.playerSide=Number(btn.dataset.side);
+    $("sideSeg").querySelectorAll("button").forEach(b=>
+      b.setAttribute("aria-pressed",String(b===btn)));
+    save();newGame();
+  });
+});
+$("newGameBtn").addEventListener("click",newGame);
+$("undoBtn").addEventListener("click",undo);
+$("hintBtn").addEventListener("click",()=>{
+  if(state.over||state.turn!==state.playerSide)return;
+  hintCol=bestCol(cloneBoard(state.board),state.playerSide,6);
+  toast("次の一手は "+(hintCol+1)+" 列目が有力です");
+  render();
+});
+$("puzzleHintBtn").addEventListener("click",()=>{
+  if(state.puzzleDone)return;
+  const pz=PUZZLES[state.puzzleIndex];
+  hintCol=pz.answer;
+  toast(pz.kind==="now"?"手がかり: そのまま四つ並ぶ列があります"
+                       :"手がかり: 二つの並びを同時に狙う列です（"+(pz.answer+1)+"列目）");
+  render();
+});
+$("puzzleResetBtn").addEventListener("click",()=>openPuzzle(state.puzzleIndex));
+$("copyBtn").addEventListener("click",async()=>{
+  const lines=["四目道場の戦績（位: "+rankOf(state.points).name+"・"+state.points+"点）"];
+  for(const l of LEVELS){const r=state.records[l.id];
+    lines.push(l.name+": "+r.w+"勝"+r.l+"敗"+r.d+"分");}
+  lines.push("最高連勝 "+state.bestStreak+"／詰め四目 "+state.solved.length+"/"+PUZZLES.length+"題");
+  try{await navigator.clipboard.writeText(lines.join("\n"));toast("戦績をコピーしました");}
+  catch(e){toast("コピーできませんでした");}
+});
+document.addEventListener("keydown",e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const n=Number(e.key);
+  if(n>=1&&n<=7)onColumn(n-1);
+});
+
+/* ---------- 起動 ---------- */
+load();
+levelSeg.querySelectorAll("button").forEach(b=>
+  b.setAttribute("aria-pressed",String(b.dataset.level===state.levelId)));
+$("sideSeg").querySelectorAll("button").forEach(b=>
+  b.setAttribute("aria-pressed",String(Number(b.dataset.side)===state.playerSide)));
+render();maybeAi();
+</script>
+<script src="https://studysaltmuse.github.io/rating.js" defer></script>
+</body>
+</html>
