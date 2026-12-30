@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f4efe4">
 <meta name="color-scheme" content="light">
 <title>四目道場 — 縦・横・斜めに四つ並べる対局と詰め問題</title>
-<meta name="description" content="7列×6段の盤に駒を落として四つ並べる対局。強さ3段階の相手、詰め四目10題、戦績と位の記録つき。">
+<meta name="description" content="7列×6段の盤に駒を落として四つ並べる対局。強さ3段階の相手、詰め四目10題、棋譜の再生と評価推移、戦績と位の記録つき。">
 <style>
 :root{
   --bg:#f4efe4; --surface:#fdfaf2; --ink:#26221a; --muted:#6d6350;
@@ -38,7 +38,7 @@ h1 .sub{display:block;font-size:13px;letter-spacing:.18em;color:var(--muted);fon
 .board-frame{background:linear-gradient(180deg,var(--board),var(--board-dark));
   border-radius:var(--radius-l);padding:14px;box-shadow:var(--shadow)}
 .drop-row{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:8px}
-.drop-btn{min-height:44px;border:1px solid rgba(246,227,180,.35);background:rgba(255,255,255,.06);
+.drop-btn{min-height:48px;border:1px solid rgba(246,227,180,.35);background:rgba(255,255,255,.06);
   color:var(--cream);border-radius:var(--radius-s);font-size:15px;cursor:pointer;
   font-variant-numeric:tabular-nums;transition:background .12s ease,transform .12s ease}
 .drop-btn:hover:not(:disabled),.drop-btn:focus-visible{background:rgba(246,227,180,.22)}
@@ -64,16 +64,16 @@ h1 .sub{display:block;font-size:13px;letter-spacing:.18em;color:var(--muted);fon
 .who.p1{background:var(--shu)} .who.p2{background:var(--cream);box-shadow:inset 0 0 0 2px var(--cream-edge)}
 .sub-status{color:var(--muted);font-size:14px;margin:0 2px;min-height:1.6em}
 .tabs{display:flex;gap:8px;margin-bottom:14px}
-.tab{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);
+.tab{flex:1;min-height:48px;border:1px solid var(--line);background:var(--bg);color:var(--ink);
   border-radius:var(--radius-m);font-size:15px;font-weight:700;cursor:pointer}
 .tab[aria-selected="true"]{background:var(--board);color:#fff;border-color:var(--board)}
 h2{font-size:16px;margin:0 0 10px;letter-spacing:.06em}
 .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.seg button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:#fff;
+.seg button{min-height:48px;padding:6px 14px;border:1px solid var(--line);background:#fff;
   border-radius:999px;font-size:14px;cursor:pointer;color:var(--ink)}
 .seg button[aria-pressed="true"]{background:var(--shu);border-color:var(--shu);color:#fff;font-weight:700}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.btn{min-height:44px;padding:8px 16px;border-radius:var(--radius-m);border:1px solid var(--line);
+.btn{min-height:48px;padding:8px 16px;border-radius:var(--radius-m);border:1px solid var(--line);
   background:#fff;color:var(--ink);font-size:15px;cursor:pointer}
 .btn.primary{background:var(--board);border-color:var(--board);color:#fff;font-weight:700}
 .btn:disabled{opacity:.45;cursor:default}
@@ -84,7 +84,7 @@ th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:600}
 .puzzle-list{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
-.puzzle-list button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:var(--radius-s);
+.puzzle-list button{min-height:48px;border:1px solid var(--line);background:#fff;border-radius:var(--radius-s);
   font-size:14px;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
 .puzzle-list button[aria-pressed="true"]{background:var(--board);color:#fff;border-color:var(--board);font-weight:700}
 .puzzle-list button.solved{border-color:var(--ok);color:var(--ok);font-weight:700}
@@ -98,6 +98,14 @@ th{color:var(--muted);font-weight:600}
 footer{margin-top:28px;color:var(--muted);font-size:13px}
 footer a{color:var(--board)}
 .hidden{display:none}
+.replay{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.replay-controls{display:flex;align-items:center;gap:8px}
+.replay-controls .btn{padding:8px 12px}
+.replay-controls input[type="range"]{flex:1;min-width:0;min-height:48px;accent-color:var(--board)}
+.eval-chart{width:100%;height:64px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-s)}
+.eval-line{fill:none;stroke:var(--shu);stroke-width:2}
+.eval-zero{stroke:var(--line);stroke-width:1}
+.eval-dot{fill:var(--board)}
 </style>
 </head>
 <body>
@@ -149,6 +157,18 @@ footer a{color:var(--board)}
       <p class="note" id="streakText"></p>
       <div class="btn-row">
         <button class="btn" id="copyBtn">戦績をコピー</button>
+      </div>
+      <div class="replay" aria-label="棋譜の再生">
+        <h2>棋譜の再生</h2>
+        <div class="replay-controls">
+          <button class="btn" id="replayPrev" aria-label="1手戻る">◀</button>
+          <input type="range" id="replayRange" min="0" max="0" step="1" value="0" aria-label="再生する手数">
+          <button class="btn" id="replayNext" aria-label="1手進む">▶</button>
+          <button class="btn" id="replayLive">対局へ</button>
+        </div>
+        <p class="note" id="replayInfo" aria-live="polite"></p>
+        <svg class="eval-chart" id="evalChart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="評価値の推移グラフ"></svg>
+        <p class="note" id="evalInfo"></p>
       </div>
     </div>
 
@@ -283,7 +303,7 @@ let state={
   streak:0, bestStreak:0, points:0,
   puzzleIndex:0, solved:[], puzzleTried:0, puzzleDone:false
 };
-let hintCol=-1, freshCell=null, aiTimer=null;
+let hintCol=-1, freshCell=null, aiTimer=null, replayIndex=null, newGameArmUntil=0;
 
 function level(){return LEVELS.find(l=>l.id===state.levelId)||LEVELS[1];}
 function sanitize(raw){
@@ -329,6 +349,35 @@ function load(){
   catch(e){/* 壊れた保存は初期状態で続ける */}
 }
 
+/* ---------- 棋譜 ---------- */
+function boardAt(k){
+  const b=emptyBoard();
+  for(let i=0;i<k&&i<state.history.length;i++){
+    const c=state.history[i],r=dropRow(b,c);
+    if(r<0)break;
+    b[r][c]=i%2===0?1:2;
+  }
+  return b;
+}
+function evalAt(k){
+  const b=boardAt(k);
+  if(winLine(b,state.playerSide))return 1000;
+  if(winLine(b,3-state.playerSide))return -1000;
+  return Math.max(-600,Math.min(600,evaluate(b,state.playerSide)));
+}
+function worstMove(){
+  /* 自分の手の直前→相手の応手後（なければ直後）で評価が最も下がった手 */
+  let worst=null;
+  for(let i=0;i<state.history.length;i++){
+    const mover=i%2===0?1:2;
+    if(mover!==state.playerSide)continue;
+    const after=Math.min(state.history.length,i+2);
+    const drop=evalAt(i)-evalAt(after);
+    if(drop>0&&(!worst||drop>worst.drop))worst={move:i+1,drop};
+  }
+  return worst;
+}
+
 /* ---------- 描画 ---------- */
 const $=id=>document.getElementById(id);
 const dropRowEl=$("dropRow"), gridEl=$("boardGrid");
@@ -346,6 +395,7 @@ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
   gridEl.appendChild(cell);cellEls.push(cell);
 }
 function currentBoard(){
+  if(state.mode==="match"&&replayIndex!==null)return boardAt(replayIndex);
   if(state.mode==="puzzle"&&!state.puzzleDone&&!puzzleBoard)
     return parsePuzzle(PUZZLES[state.puzzleIndex].board);
   return state.mode==="puzzle"&&puzzleBoard?puzzleBoard:state.board;
@@ -356,10 +406,11 @@ function parsePuzzle(text){
 }
 function render(){
   const b=currentBoard();
-  const win=state.mode==="match"&&state.winner?winLine(b,state.winner):
+  const win=state.mode==="match"&&replayIndex===null&&state.winner?winLine(b,state.winner):
             state.mode==="puzzle"&&state.puzzleDone?winLine(b,1):null;
   const winSet=new Set(win?win.map(([r,c])=>r*COLS+c):[]);
-  const last=state.mode==="match"&&state.history.length?state.history[state.history.length-1]:-1;
+  const shownMoves=replayIndex!==null?replayIndex:state.history.length;
+  const last=state.mode==="match"&&shownMoves?state.history[shownMoves-1]:-1;
   let lastRow=-1;
   if(last>=0)for(let r=0;r<ROWS;r++)if(b[r][last]){lastRow=r;break;}
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
@@ -374,13 +425,39 @@ function render(){
     }
   }
   const myTurn=state.mode==="puzzle"?!state.puzzleDone:
-    !state.over&&state.turn===state.playerSide;
+    replayIndex===null&&!state.over&&state.turn===state.playerSide;
   for(let c=0;c<COLS;c++){
     dropBtns[c].disabled=!myTurn||!!b[0][c];
     dropBtns[c].classList.toggle("hint-col",c===hintCol);
   }
   $("undoBtn").disabled=state.mode!=="match"||state.history.length===0;
-  renderStatus();renderRecords();renderRank();renderPuzzleList();
+  renderStatus();renderRecords();renderRank();renderPuzzleList();renderReplay();
+}
+function renderReplay(){
+  const n=state.history.length, range=$("replayRange");
+  range.max=n; range.value=replayIndex!==null?replayIndex:n;
+  range.disabled=n===0;
+  $("replayPrev").disabled=n===0||(replayIndex!==null&&replayIndex===0);
+  $("replayNext").disabled=n===0||replayIndex===null;
+  $("replayLive").disabled=replayIndex===null;
+  const k=replayIndex!==null?replayIndex:n;
+  $("replayInfo").textContent=n===0?"まだ手がありません。対局を始めると、ここで1手ずつ振り返れます。"
+    :replayIndex===null?"全"+n+"手。スライダーや◀で過去の盤面を見られます（対局はそのまま）。"
+    :k+"手目までを表示中（全"+n+"手）。「対局へ」で現在の盤に戻ります。";
+  const chart=$("evalChart");
+  if(n===0){chart.innerHTML="";$("evalInfo").textContent="";return;}
+  const pts=[];
+  for(let i=0;i<=n;i++){
+    const x=n===0?0:i/n*296+2, y=32-evalAt(i)/1000*30;
+    pts.push(x.toFixed(1)+","+y.toFixed(1));
+  }
+  const cx=(k/n*296+2).toFixed(1), cy=(32-evalAt(k)/1000*30).toFixed(1);
+  chart.innerHTML='<line class="eval-zero" x1="0" y1="32" x2="300" y2="32"/>'+
+    '<polyline class="eval-line" points="'+pts.join(" ")+'"/>'+
+    '<circle class="eval-dot" cx="'+cx+'" cy="'+cy+'" r="3.5"/>';
+  const w=worstMove(), ev=evalAt(k);
+  $("evalInfo").textContent="評価（あなた視点）: "+(ev>0?"+":"")+ev+
+    (w?" ／ 評価が最も下がったのは"+w.move+"手目（-"+w.drop+"）":" ／ 大きく評価を落とした手はありません");
 }
 function discMark(p){return '<span class="who p'+p+'"></span>';}
 function renderStatus(){
@@ -393,7 +470,10 @@ function renderStatus(){
       :"勝ちが決まる列を選んでください。"+(state.puzzleTried?"（"+state.puzzleTried+"回はずれ）":"");
     return;
   }
-  if(state.over){
+  if(replayIndex!==null){
+    st.textContent="棋譜を再生中（"+replayIndex+"手目）";
+    sub.textContent="盤は過去の姿です。「対局へ」を押すと現在の対局に戻ります。";
+  }else if(state.over){
     if(state.winner===0){st.textContent="引き分けです。盤が埋まりました。";}
     else if(state.winner===state.playerSide){
       st.innerHTML=discMark(state.winner)+"あなたの勝ち。四つ並びました。";
@@ -450,7 +530,13 @@ function toast(msg){
 }
 
 /* ---------- 対局 ---------- */
-function newGame(){
+function newGame(force){
+  if(!force&&!state.over&&state.history.length>=4&&Date.now()>newGameArmUntil){
+    newGameArmUntil=Date.now()+4000;
+    toast("対局中です。もう一度押すと新しい対局を始めます");
+    return;
+  }
+  newGameArmUntil=0;replayIndex=null;
   clearTimeout(aiTimer);
   state.board=emptyBoard();state.turn=1;state.history=[];
   state.over=false;state.winner=0;state.recorded=false;
@@ -459,7 +545,7 @@ function newGame(){
 }
 function place(c,p){
   const r=dropRow(state.board,c);if(r<0)return false;
-  state.board[r][c]=p;state.history.push(c);freshCell=[r,c];hintCol=-1;
+  state.board[r][c]=p;state.history.push(c);freshCell=[r,c];hintCol=-1;replayIndex=null;
   if(winLine(state.board,p)){state.over=true;state.winner=p;finishGame();}
   else if(isFull(state.board)){state.over=true;state.winner=0;finishGame();}
   else state.turn=3-p;
@@ -486,6 +572,7 @@ function maybeAi(){
 }
 function onColumn(c){
   if(state.mode==="puzzle"){answerPuzzle(c);return;}
+  if(replayIndex!==null){toast("再生中です。「対局へ」で戻ってください");return;}
   if(state.over||state.turn!==state.playerSide)return;
   if(place(c,state.playerSide))maybeAi();
 }
@@ -511,7 +598,7 @@ function undo(){
     if(state.turn===state.playerSide)break;
   }
   if(state.turn!==state.playerSide&&state.history.length===0)state.turn=1;
-  hintCol=-1;freshCell=null;save();render();maybeAi();
+  hintCol=-1;freshCell=null;replayIndex=null;save();render();maybeAi();
 }
 
 /* ---------- 詰め四目 ---------- */
@@ -540,7 +627,7 @@ function answerPuzzle(c){
 
 /* ---------- 操作系 ---------- */
 function setMode(mode){
-  state.mode=mode;hintCol=-1;
+  state.mode=mode;hintCol=-1;replayIndex=null;
   $("tabMatch").setAttribute("aria-selected",String(mode==="match"));
   $("tabPuzzle").setAttribute("aria-selected",String(mode==="puzzle"));
   $("matchPane").classList.toggle("hidden",mode!=="match");
@@ -560,7 +647,7 @@ for(const l of LEVELS){
     state.levelId=l.id;
     levelSeg.querySelectorAll("button").forEach(b=>
       b.setAttribute("aria-pressed",String(b.dataset.level===l.id)));
-    save();newGame();
+    save();newGame(true);
   });
   levelSeg.appendChild(btn);
 }
@@ -569,10 +656,10 @@ $("sideSeg").querySelectorAll("button").forEach(btn=>{
     state.playerSide=Number(btn.dataset.side);
     $("sideSeg").querySelectorAll("button").forEach(b=>
       b.setAttribute("aria-pressed",String(b===btn)));
-    save();newGame();
+    save();newGame(true);
   });
 });
-$("newGameBtn").addEventListener("click",newGame);
+$("newGameBtn").addEventListener("click",()=>newGame(false));
 $("undoBtn").addEventListener("click",undo);
 $("hintBtn").addEventListener("click",()=>{
   if(state.over||state.turn!==state.playerSide)return;
@@ -589,6 +676,21 @@ $("puzzleHintBtn").addEventListener("click",()=>{
   render();
 });
 $("puzzleResetBtn").addEventListener("click",()=>openPuzzle(state.puzzleIndex));
+$("replayRange").addEventListener("input",e=>{
+  const k=Number(e.target.value);
+  replayIndex=k>=state.history.length?null:k;
+  freshCell=null;render();
+});
+$("replayPrev").addEventListener("click",()=>{
+  const cur=replayIndex!==null?replayIndex:state.history.length;
+  replayIndex=Math.max(0,cur-1);freshCell=null;render();
+});
+$("replayNext").addEventListener("click",()=>{
+  if(replayIndex===null)return;
+  replayIndex=replayIndex+1>=state.history.length?null:replayIndex+1;
+  freshCell=null;render();
+});
+$("replayLive").addEventListener("click",()=>{replayIndex=null;render();});
 $("copyBtn").addEventListener("click",async()=>{
   const lines=["四目道場の戦績（位: "+rankOf(state.points).name+"・"+state.points+"点）"];
   for(const l of LEVELS){const r=state.records[l.id];
