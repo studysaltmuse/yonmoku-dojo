@@ -123,7 +123,7 @@ footer a{color:var(--board);display:inline-flex;align-items:center;min-height:48
   <section aria-label="盤">
     <div class="board-frame">
       <div class="drop-row" id="dropRow" role="group" aria-label="駒を落とす列"></div>
-      <div class="grid" id="boardGrid" aria-label="四目並べの盤"></div>
+      <div class="grid" id="boardGrid" role="group" aria-label="四目並べの盤"></div>
     </div>
     <p class="status" id="statusText" aria-live="polite"></p>
     <p class="sub-status" id="subStatus"></p>
@@ -131,11 +131,11 @@ footer a{color:var(--board);display:inline-flex;align-items:center;min-height:48
 
   <section class="panel" aria-label="操作と記録">
     <div class="tabs" role="tablist" aria-label="モード">
-      <button class="tab" id="tabMatch" role="tab" aria-selected="true">対局</button>
-      <button class="tab" id="tabPuzzle" role="tab" aria-selected="false">詰め四目</button>
+      <button class="tab" id="tabMatch" role="tab" aria-selected="true" aria-controls="matchPane" tabindex="0">対局</button>
+      <button class="tab" id="tabPuzzle" role="tab" aria-selected="false" aria-controls="puzzlePane" tabindex="-1">詰め四目</button>
     </div>
 
-    <div id="matchPane">
+    <div id="matchPane" role="tabpanel" aria-labelledby="tabMatch">
       <h2>相手の強さ</h2>
       <div class="seg" id="levelSeg" role="group" aria-label="相手の強さ"></div>
       <h2>先手・後手</h2>
@@ -172,7 +172,7 @@ footer a{color:var(--board);display:inline-flex;align-items:center;min-height:48
       </div>
     </div>
 
-    <div id="puzzlePane" class="hidden">
+    <div id="puzzlePane" class="hidden" role="tabpanel" aria-labelledby="tabPuzzle">
       <h2>詰め四目 全10題</h2>
       <p class="note" style="margin-top:0">朱の番です。次の手で勝ちが決まる列を選んでください（そのまま四つ並ぶ題と、相手がどこを止めても次で並ぶ題があります）。解くと2点。</p>
       <div class="puzzle-list" id="puzzleList" role="group" aria-label="問題を選ぶ"></div>
@@ -306,30 +306,39 @@ let state={
 let hintCol=-1, freshCell=null, aiTimer=null, replayIndex=null, newGameArmUntil=0;
 
 function level(){return LEVELS.find(l=>l.id===state.levelId)||LEVELS[1];}
+function rebuildFromHistory(rawHistory){
+  const board=emptyBoard(),history=[];
+  let winner=0,over=false;
+  for(const c of Array.isArray(rawHistory)?rawHistory:[]){
+    if(!Number.isInteger(c)||c<0||c>=COLS)break;
+    const r=dropRow(board,c);
+    if(r<0)break;
+    const p=history.length%2===0?1:2;
+    board[r][c]=p;history.push(c);
+    if(winLine(board,p)){winner=p;over=true;break;}
+    if(isFull(board)){winner=0;over=true;break;}
+  }
+  const turn=over?(history.length%2===0?2:1):(history.length%2===0?1:2);
+  return{board,history,turn,over,winner};
+}
 function sanitize(raw){
   const s=state;
   if(!raw||typeof raw!=="object")return s;
   if(LEVELS.some(l=>l.id===raw.levelId))s.levelId=raw.levelId;
   if(raw.playerSide===1||raw.playerSide===2)s.playerSide=raw.playerSide;
-  if(Array.isArray(raw.board)&&raw.board.length===ROWS&&
-     raw.board.every(r=>Array.isArray(r)&&r.length===COLS&&r.every(v=>v===0||v===1||v===2))){
-    /* 浮いた駒のある盤は棄却 */
-    let ok=true;
-    for(let c=0;c<COLS;c++)for(let r=0;r<ROWS-1;r++)
-      if(raw.board[r][c]&&!raw.board[r+1][c])ok=false;
-    if(ok)s.board=raw.board.map(r=>r.slice());
-  }
-  if(raw.turn===1||raw.turn===2)s.turn=raw.turn;
-  if(Array.isArray(raw.history))
-    s.history=raw.history.filter(c=>Number.isInteger(c)&&c>=0&&c<COLS).slice(-42);
-  s.over=!!raw.over; s.recorded=!!raw.recorded;
-  if(raw.winner===0||raw.winner===1||raw.winner===2)s.winner=raw.winner;
+  /* 盤・手番・決着は保存値を信じず、棋譜から再構築する。
+     満杯の列への手や決着後の手が混ざっていたら、そこで棋譜を切る */
+  const rebuilt=rebuildFromHistory(Array.isArray(raw.history)?raw.history:[]);
+  s.board=rebuilt.board; s.history=rebuilt.history; s.turn=rebuilt.turn;
+  s.over=rebuilt.over; s.winner=rebuilt.winner;
+  s.recorded=rebuilt.over&&!!raw.recorded;
   if(raw.records&&typeof raw.records==="object")
     for(const l of LEVELS){const r=raw.records[l.id];
       if(r&&typeof r==="object")for(const k of["w","l","d"])
         if(Number.isFinite(r[k]))s.records[l.id][k]=Math.max(0,Math.min(9999,Math.floor(r[k])));}
   for(const k of["streak","bestStreak","points"])
     if(Number.isFinite(raw[k]))s[k]=Math.max(0,Math.min(99999,Math.floor(raw[k])));
+  if(s.bestStreak<s.streak)s.bestStreak=s.streak;
   if(Array.isArray(raw.solved))
     s.solved=[...new Set(raw.solved.filter(i=>Number.isInteger(i)&&i>=0&&i<PUZZLES.length))];
   if(Number.isInteger(raw.puzzleIndex)&&raw.puzzleIndex>=0&&raw.puzzleIndex<PUZZLES.length)
@@ -391,7 +400,7 @@ for(let c=0;c<COLS;c++){
 }
 for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
   const cell=document.createElement("div");cell.className="cell";
-  cell.setAttribute("aria-hidden","true");
+  cell.setAttribute("role","img");
   gridEl.appendChild(cell);cellEls.push(cell);
 }
 function currentBoard(){
@@ -413,8 +422,10 @@ function render(){
   const last=state.mode==="match"&&shownMoves?state.history[shownMoves-1]:-1;
   let lastRow=-1;
   if(last>=0)for(let r=0;r<ROWS;r++)if(b[r][last]){lastRow=r;break;}
+  const discName=v=>v===1?"朱":v===2?"生成り":"空";
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const cell=cellEls[r*COLS+c],v=b[r][c];
+    cell.setAttribute("aria-label",(c+1)+"列目・下から"+(ROWS-r)+"段目: "+discName(v));
     cell.innerHTML="";
     if(v){
       const d=document.createElement("div");
@@ -426,10 +437,17 @@ function render(){
   }
   const myTurn=state.mode==="puzzle"?!state.puzzleDone:
     replayIndex===null&&!state.over&&state.turn===state.playerSide;
+  const colSummary=[];
   for(let c=0;c<COLS;c++){
     dropBtns[c].disabled=!myTurn||!!b[0][c];
     dropBtns[c].classList.toggle("hint-col",c===hintCol);
+    const stack=[];
+    for(let r=ROWS-1;r>=0;r--)if(b[r][c])stack.push(discName(b[r][c]));
+    colSummary.push((c+1)+"列目は"+(stack.length?"下から"+stack.join("・"):"空"));
+    dropBtns[c].setAttribute("aria-label",(c+1)+"列目に駒を落とす（"+
+      (stack.length?"現在下から"+stack.join("・"):"空")+(b[0][c]?"、満杯":"")+"）");
   }
+  gridEl.setAttribute("aria-label","四目並べの盤。"+colSummary.join("。"));
   $("undoBtn").disabled=state.mode!=="match"||state.history.length===0;
   renderStatus();renderRecords();renderRank();renderPuzzleList();renderReplay();
 }
@@ -630,6 +648,8 @@ function setMode(mode){
   state.mode=mode;hintCol=-1;replayIndex=null;
   $("tabMatch").setAttribute("aria-selected",String(mode==="match"));
   $("tabPuzzle").setAttribute("aria-selected",String(mode==="puzzle"));
+  $("tabMatch").tabIndex=mode==="match"?0:-1;
+  $("tabPuzzle").tabIndex=mode==="puzzle"?0:-1;
   $("matchPane").classList.toggle("hidden",mode!=="match");
   $("puzzlePane").classList.toggle("hidden",mode!=="puzzle");
   if(mode==="puzzle"&&!puzzleBoard)openPuzzle(state.puzzleIndex);
@@ -637,6 +657,20 @@ function setMode(mode){
 }
 $("tabMatch").addEventListener("click",()=>setMode("match"));
 $("tabPuzzle").addEventListener("click",()=>setMode("puzzle"));
+document.querySelector(".tabs").addEventListener("keydown",e=>{
+  const tabs=[$("tabMatch"),$("tabPuzzle")];
+  const i=tabs.indexOf(document.activeElement);
+  if(i<0)return;
+  let j=null;
+  if(e.key==="ArrowRight")j=(i+1)%tabs.length;
+  else if(e.key==="ArrowLeft")j=(i-1+tabs.length)%tabs.length;
+  else if(e.key==="Home")j=0;
+  else if(e.key==="End")j=tabs.length-1;
+  if(j===null)return;
+  e.preventDefault();
+  setMode(j===0?"match":"puzzle");
+  tabs[j].focus();
+});
 const levelSeg=$("levelSeg");
 for(const l of LEVELS){
   const btn=document.createElement("button");
@@ -700,7 +734,9 @@ $("copyBtn").addEventListener("click",async()=>{
   catch(e){toast("コピーできませんでした");}
 });
 document.addEventListener("keydown",e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  const t=e.target;
+  if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"")))return;
   const n=Number(e.key);
   if(n>=1&&n<=7)onColumn(n-1);
 });
